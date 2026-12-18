@@ -13,6 +13,10 @@
 #include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
 #include <boost/math/quadrature/tanh_sinh.hpp>
 
+#include <xtensor/core/xmath.hpp>
+#include <xtensor/generators/xbuilder.hpp>
+#include <xtensor/misc/xmanipulation.hpp>
+
 #include <weif/error.h>
 #include <weif/uniform_grid.h>
 #include <weif_export.h>
