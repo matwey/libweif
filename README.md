@@ -20,7 +20,7 @@ The documentation includes:
 
 - C++ compiler with C++20 support (gcc 10+, clang 10+)
 - CMake 3.10+
-- Boost.Math and Boost.Program_options
+- Boost.Math, Boost.Multiprecision, Boost.Lexical_cast, and Boost.Program_options
 - FFTW3
 - RapidCSV
 - XTensor 0.26+

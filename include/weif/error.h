@@ -8,8 +8,12 @@
 #define _WEIF_ERROR_H
 
 #include <format>
+#include <iomanip>
+#include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 #include <weif_export.h>
 
@@ -48,6 +52,20 @@ struct WEIF_EXPORT error:
 struct WEIF_EXPORT non_uniform_grid:
 	public error {
 
+private:
+	template<class T>
+	static std::string message(std::size_t position, const T& actual, const T& expected) {
+		if constexpr (std::is_arithmetic_v<T>) {
+			return std::format("Non uniform input grid at position {}, actual value {}, expected {}", position, actual, expected);
+		} else {
+			std::ostringstream actual_text, expected_text;
+			actual_text << std::setprecision(std::numeric_limits<T>::max_digits10) << actual;
+			expected_text << std::setprecision(std::numeric_limits<T>::max_digits10) << expected;
+			return std::format("Non uniform input grid at position {}, actual value {}, expected {}", position, actual_text.str(), expected_text.str());
+		}
+	}
+
+public:
 	/**
 	 * @brief Construct with position and value details
 	 * @tparam T Numeric type of the grid values
@@ -62,7 +80,7 @@ struct WEIF_EXPORT non_uniform_grid:
 	 */
 	template<class T>
 	non_uniform_grid(std::size_t position, T actual, T expected):
-		error(std::format("Non uniform input grid at position {}, actual value {}, expected {}", position, actual, expected)) {}
+		error(message(position, actual, expected)) {}
 };
 
 /**
