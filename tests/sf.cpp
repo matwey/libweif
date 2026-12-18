@@ -18,6 +18,7 @@
 
 #include <weif/sf/mono.h>
 #include <weif/sf/gauss.h>
+#include <weif/sf/poly.h>
 
 #include "xexpression.h"
 
@@ -36,7 +37,23 @@ CPPUNIT_TEST(test_gauss_vec1);
 CPPUNIT_TEST(test_gauss_vec2);
 CPPUNIT_TEST(test_gauss_vec3);
 CPPUNIT_TEST(test_gauss_vec4);
+CPPUNIT_TEST(test_poly_normalized_copy);
 CPPUNIT_TEST_SUITE_END();
+
+void test_poly_normalized_copy() {
+	const xt::xarray<double> data = {0.1, 0.3, 0.7, 1.0, 0.8, 0.4, 0.2, 0.1};
+	const weif::spectral_response<double> response{{500.0, 10.0, data.size()}, data};
+	const weif::sf::poly filter{response, 128};
+	const auto wavelength = filter.equiv_lambda();
+	const auto normalized = filter.normalized();
+	const auto x = 0.1;
+
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(1.0, normalized.equiv_lambda(), 1e-14);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(wavelength * wavelength * filter(x / wavelength), normalized(x), 1e-10);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(filter.regular(0.0), normalized.regular(0.0), 1e-10);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(filter.regular(x / wavelength), normalized.regular(x), 1e-10);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.0, filter(0.0), 1e-20);
+}
 
 void test_mono1() {
 	using namespace weif::sf;

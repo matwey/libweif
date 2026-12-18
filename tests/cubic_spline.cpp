@@ -42,6 +42,9 @@ CPPUNIT_TEST(test_spline11);
 CPPUNIT_TEST(test_spline12);
 CPPUNIT_TEST(test_spline13);
 CPPUNIT_TEST(test_spline14);
+CPPUNIT_TEST(test_two_point_boundaries);
+CPPUNIT_TEST(test_natural_boundary);
+CPPUNIT_TEST(test_scaled_copy);
 CPPUNIT_TEST_SUITE_END();
 
 void test_spline1() {
@@ -197,6 +200,39 @@ void test_spline14() {
 
 	XT_ASSERT_XEXPRESSION_CLOSE(expected, actual, delta);
 };
+
+void test_two_point_boundaries() {
+	const xt::xarray<double> y = {0.0, 1.0};
+	const cubic_spline quadratic{y, second_order_boundary{2.0, 2.0}};
+	const cubic_spline cubic{y, first_order_boundary{0.0, 3.0}};
+
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.0625, quadratic(0.25), 1e-14);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.015625, cubic(0.25), 1e-14);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(2.0, quadratic.double_primes()(0), 1e-14);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(2.0, quadratic.double_primes()(1), 1e-14);
+}
+
+void test_natural_boundary() {
+	const xt::xarray<double> y = {0.0, 1.0, 0.0};
+	const cubic_spline s{y};
+
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.6875, s(0.5), 1e-14);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.0, s.double_primes()(0), 1e-14);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.0, s.double_primes()(2), 1e-14);
+}
+
+void test_scaled_copy() {
+	const xt::xarray<double> y = {0.0, 1.0, 0.0};
+	const cubic_spline original{y};
+	auto scaled = original;
+	scaled *= 3.0;
+	scaled += 2.0;
+
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.6875, original(0.5), 1e-14);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(4.0625, scaled(0.5), 1e-14);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(5.0, scaled.values()(1), 1e-14);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(3.0 * original.double_primes()(1), scaled.double_primes()(1), 1e-14);
+}
 
 };
 CPPUNIT_TEST_SUITE_REGISTRATION(test_cubic_spline_suite);
