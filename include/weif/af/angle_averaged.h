@@ -8,6 +8,7 @@
 #define _WEIF_AF_ANGLE_AVERAGED_H
 
 #include <cstdlib>
+#include <stdexcept>
 #include <utility>
 
 #include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
@@ -29,12 +30,21 @@ public:
 
 private:
 	uniform_grid<value_type> grid_;
-	xt::xtensor<value_type, 1> af_values_;
 	boost::math::interpolators::cardinal_cubic_b_spline<value_type> af_;
+
+	template<class E>
+	static auto make_spline(const xt::xexpression<E>& values) {
+		const xt::xtensor<value_type, 1> samples{values.derived_cast()};
+		return boost::math::interpolators::cardinal_cubic_b_spline<value_type>{
+			samples.data(), samples.size(), 0, 1, 0, 0};
+	}
 
 	template<class AF>
 	static auto integrate_aperture_function(AF&& aperture_filter, std::size_t size) {
 		using boost::math::quadrature::tanh_sinh;
+
+		if (size < 3)
+			throw std::invalid_argument("Angle-averaged interpolation requires at least three points");
 
 		auto integrator = std::make_unique<tanh_sinh<value_type>>();
 
@@ -67,8 +77,7 @@ private:
 	template<class E>
 	explicit angle_averaged(const xt::xexpression<E>& values):
 		grid_{static_cast<value_type>(0), static_cast<value_type>(1) / (values.derived_cast().size() - 1), values.derived_cast().size()},
-		af_values_{values.derived_cast()},
-		af_{af_values_.data(), af_values_.size(), 0, 1, 0, 0} {}
+		af_{make_spline(values)} {}
 
 public:
 	template<class AF>

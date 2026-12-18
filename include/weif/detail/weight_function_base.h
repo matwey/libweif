@@ -37,8 +37,14 @@ private:
 	value_type lambda_;
 	value_type aperture_scale_;
 	uniform_grid<value_type> grid_;
-	xt::xtensor<value_type, 1> wf_values_;
 	boost::math::interpolators::cardinal_cubic_b_spline<value_type> wf_;
+
+	template<class E>
+	static auto make_spline(const xt::xexpression<E>& values) {
+		const xt::xtensor<value_type, 1> samples{values.derived_cast()};
+		return boost::math::interpolators::cardinal_cubic_b_spline<value_type>{
+			samples.data(), samples.size(), 0, 1, 0, 0};
+	}
 
 protected:
 	inline value_type operator() (value_type altitude) const noexcept {
@@ -60,8 +66,7 @@ public:
 		lambda_{lambda},
 		aperture_scale_{aperture_scale},
 		grid_{grid},
-		wf_values_{values.derived_cast()},
-		wf_{wf_values_.data(), wf_values_.size(), 0, 1, 0, 0} {}
+		wf_{make_spline(values)} {}
 
 	const auto& lambda() const noexcept { return lambda_; /* nm */ }
 	const auto& aperture_scale() const noexcept { return aperture_scale_; /* mm */ }

@@ -52,6 +52,7 @@ void test_poly_normalized_copy() {
 	CPPUNIT_ASSERT_DOUBLES_EQUAL(wavelength * wavelength * filter(x / wavelength), normalized(x), 1e-10);
 	CPPUNIT_ASSERT_DOUBLES_EQUAL(filter.regular(0.0), normalized.regular(0.0), 1e-10);
 	CPPUNIT_ASSERT_DOUBLES_EQUAL(filter.regular(x / wavelength), normalized.regular(x), 1e-10);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(filter.regular(0.0), filter.regular(1e-12), 1e-10);
 	CPPUNIT_ASSERT_EQUAL(0.0, filter(0.0));
 }
 

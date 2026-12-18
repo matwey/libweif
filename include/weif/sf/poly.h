@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <complex>
+#include <algorithm>
 #include <vector>
 
 #include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
@@ -106,7 +107,7 @@ public:
 	 * @param carrier Carrier wavelength
 	 */
 	poly(const spectral_response<value_type>& response, std::size_t size, value_type carrier):
-		poly(response, response.grid().to_index(carrier), std::max(response.grid().size(), size)) {}
+		poly(response, response.grid().to_index(carrier), std::max({response.grid().size(), size, std::size_t{8}})) {}
 
 	/**
 	 * @brief Construct from spectral response
@@ -203,9 +204,9 @@ public:
 		const auto cx = ax * c;
 		const auto dx = (ax / static_cast<value_type>(2) - grid().origin()) / grid().delta();
 		const auto im = (dx < static_cast<value_type>(1) ?
-			(dx == static_cast<value_type>(0) ?
-				imag_.prime(0) / (grid().delta() * static_cast<value_type>(2)) :
-				imag_(dx) / ax) :
+			(imag_.prime(0) + imag_.double_prime(0) * dx / static_cast<value_type>(2) +
+				(imag_.double_prime(1) - imag_.double_prime(0)) * dx * dx / static_cast<value_type>(6)) /
+				(grid().delta() * static_cast<value_type>(2)) :
 			imag()(dx) / ax);
 
 		return pow(c * sinc_pi(cx) * real()(dx) - cos(cx) * im, 2);
