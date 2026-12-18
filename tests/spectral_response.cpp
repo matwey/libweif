@@ -15,6 +15,7 @@
 #include <cppunit/ui/text/TestRunner.h>
 
 #include <weif/spectral_response.h>
+#include <weif/sf/poly.h>
 
 class test_spectral_response_suite: public CppUnit::TestCase {
 CPPUNIT_TEST_SUITE(test_spectral_response_suite);

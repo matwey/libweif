@@ -231,14 +231,13 @@ spectral_response<T, GridT> spectral_response<T, GridT>::make_from_file(const st
 		decimal_grid.push_back(boost::lexical_cast<boost::multiprecision::cpp_dec_float_50>(value));
 	const uniform_grid<boost::multiprecision::cpp_dec_float_50> checked_grid{decimal_grid.cbegin(), decimal_grid.cend()};
 
-	std::vector<GridT> grid_column;
-	grid_column.reserve(grid_text.size());
-	for (const auto& value : grid_text)
-		grid_column.push_back(boost::lexical_cast<GridT>(value));
 	const auto data_column = doc.GetColumn<T>(1);
 	const auto data_adapt  = xt::adapt(data_column, {data_column.size()});
 
-	return {uniform_grid<GridT>{grid_column.cbegin(), grid_column.cend()}, data_adapt};
+	return {uniform_grid<GridT>{
+		static_cast<GridT>(checked_grid.origin()),
+		static_cast<GridT>(checked_grid.delta()),
+		checked_grid.size()}, data_adapt};
 }
 
 template<class T, class GridT>
