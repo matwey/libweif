@@ -1,8 +1,7 @@
 {
   "dependencies": [
-    "boost-lexical-cast",
+    "boost-decimal",
     "boost-math",
-    "boost-multiprecision",
     "boost-program-options",
     "cppunit",
     "fftw3",

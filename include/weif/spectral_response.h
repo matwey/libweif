@@ -11,12 +11,11 @@
 #include <cassert>
 #include <numeric>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <system_error>
 #include <type_traits>
-#include <vector>
-
-#include <boost/lexical_cast.hpp>
-#include <boost/multiprecision/cpp_dec_float.hpp>
+#include <boost/decimal.hpp>
 
 #include <xtensor/containers/xadapt.hpp>
 #include <xtensor/containers/xtensor.hpp>
@@ -224,12 +223,13 @@ spectral_response<T, GridT> spectral_response<T, GridT>::make_from_file(const st
 		rapidcsv::ConverterParams(),
 		rapidcsv::LineReaderParams(true));
 
-	const auto grid_text   = doc.GetColumn<std::string>(0);
-	std::vector<boost::multiprecision::cpp_dec_float_50> decimal_grid;
-	decimal_grid.reserve(grid_text.size());
-	for (const auto& value : grid_text)
-		decimal_grid.push_back(boost::lexical_cast<boost::multiprecision::cpp_dec_float_50>(value));
-	const uniform_grid<boost::multiprecision::cpp_dec_float_50> checked_grid{decimal_grid.cbegin(), decimal_grid.cend()};
+	const auto decimal_grid = doc.GetColumn<boost::decimal::decimal128_t>(0,
+		[] (const std::string& text, boost::decimal::decimal128_t& value) {
+			const auto result = boost::decimal::from_chars(text.data(), text.data() + text.size(), value);
+			if (result.ec != std::errc{} || result.ptr != text.data() + text.size())
+				throw std::invalid_argument{"Invalid decimal wavelength"};
+		});
+	const uniform_grid<boost::decimal::decimal128_t> checked_grid{decimal_grid.cbegin(), decimal_grid.cend()};
 
 	const auto data_column = doc.GetColumn<T>(1);
 	const auto data_adapt  = xt::adapt(data_column, {data_column.size()});

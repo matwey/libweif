@@ -55,7 +55,7 @@ void test_non_uniform_grid() {
 }
 
 void test_custom_check_type() {
-	using grid_type = boost::multiprecision::cpp_dec_float_100;
+	using grid_type = boost::decimal::decimal128_t;
 	using response_type = weif::spectral_response<float, grid_type>;
 	static_assert(std::is_same_v<response_type, decltype(std::declval<response_type>().normalized())>);
 	input_file file{"0.1 1\n0.2 2\n0.3 3\n"};
