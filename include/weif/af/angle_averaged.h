@@ -8,14 +8,12 @@
 #define _WEIF_AF_ANGLE_AVERAGED_H
 
 #include <cstdlib>
-#include <stdexcept>
 #include <utility>
 
 #include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
 #include <boost/math/quadrature/tanh_sinh.hpp>
 
-#include <xtensor/containers/xtensor.hpp>
-
+#include <weif/error.h>
 #include <weif/uniform_grid.h>
 #include <weif_export.h>
 
@@ -34,9 +32,12 @@ private:
 
 	template<class E>
 	static auto make_spline(const xt::xexpression<E>& values) {
-		const xt::xtensor<value_type, 1> samples{values.derived_cast()};
+		const auto& samples = values.derived_cast();
+		if (samples.size() < 3)
+			throw insufficient_interpolation_data{samples.size(), 3};
+
 		return boost::math::interpolators::cardinal_cubic_b_spline<value_type>{
-			samples.data(), samples.size(), 0, 1, 0, 0};
+			samples.begin(), samples.end(), 0, 1, 0, 0};
 	}
 
 	template<class AF>
@@ -44,7 +45,7 @@ private:
 		using boost::math::quadrature::tanh_sinh;
 
 		if (size < 3)
-			throw std::invalid_argument("Angle-averaged interpolation requires at least three points");
+			throw insufficient_interpolation_data{size, 3};
 
 		auto integrator = std::make_unique<tanh_sinh<value_type>>();
 

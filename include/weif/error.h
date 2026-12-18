@@ -123,6 +123,19 @@ struct WEIF_EXPORT mismatched_grid_data:
 	mismatched_grid_data(std::size_t grid_size, std::size_t data_size);
 };
 
+/**
+ * @brief Exception thrown when interpolation data has too few points
+ */
+struct WEIF_EXPORT insufficient_interpolation_data:
+	public error {
+
+	/**
+	 * @param actual Number of points provided
+	 * @param minimum Minimum number of points required
+	 */
+	insufficient_interpolation_data(std::size_t actual, std::size_t minimum);
+};
+
 } // weif
 
 #endif // _WEIF_ERROR_H

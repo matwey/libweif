@@ -20,6 +20,7 @@
 #include <xtensor/core/xmath.hpp>
 #include <xtensor/containers/xtensor.hpp>
 
+#include <weif/error.h>
 #include <weif/math.h>
 #include <weif/uniform_grid.h>
 #include <weif_export.h>
@@ -42,8 +43,11 @@ private:
 	template<class E>
 	static auto make_spline(const xt::xexpression<E>& values) {
 		const xt::xtensor<value_type, 1> samples{values.derived_cast()};
+		if (samples.size() < 3)
+			throw insufficient_interpolation_data{samples.size(), 3};
+
 		return boost::math::interpolators::cardinal_cubic_b_spline<value_type>{
-			samples.data(), samples.size(), 0, 1, 0, 0};
+			samples.begin(), samples.end(), 0, 1, 0, 0};
 	}
 
 protected:

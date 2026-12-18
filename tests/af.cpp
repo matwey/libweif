@@ -50,6 +50,7 @@ CPPUNIT_TEST(test_angle_averaged_point1);
 CPPUNIT_TEST(test_angle_averaged_point_vec1);
 CPPUNIT_TEST(test_angle_averaged_circular1);
 CPPUNIT_TEST(test_angle_averaged_circular_vec1);
+CPPUNIT_TEST(test_angle_averaged_rejects_small_grid);
 CPPUNIT_TEST_SUITE_END();
 
 void test_circular1() {
@@ -479,6 +480,12 @@ void test_angle_averaged_point1() {
 	CPPUNIT_ASSERT_EQUAL(1.0, af(18.0));
 	CPPUNIT_ASSERT_EQUAL(1.0, af(20.0));
 	CPPUNIT_ASSERT_EQUAL(1.0, af(std::numeric_limits<double>::infinity()));
+}
+
+void test_angle_averaged_rejects_small_grid() {
+	CPPUNIT_ASSERT_THROW(
+		(weif::af::angle_averaged(weif::af::point<double>{}, 2)),
+		weif::insufficient_interpolation_data);
 }
 
 void test_angle_averaged_point_vec1() {

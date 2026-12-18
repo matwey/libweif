@@ -38,7 +38,17 @@ CPPUNIT_TEST(test_gauss_vec2);
 CPPUNIT_TEST(test_gauss_vec3);
 CPPUNIT_TEST(test_gauss_vec4);
 CPPUNIT_TEST(test_poly_normalized_copy);
+CPPUNIT_TEST(test_poly_minimum_fft_size);
 CPPUNIT_TEST_SUITE_END();
+
+void test_poly_minimum_fft_size() {
+	const xt::xarray<double> data = {0.5, 1.0};
+	const weif::spectral_response<double> response{{500.0, 10.0, data.size()}, data};
+	const weif::sf::poly filter{response, 2};
+
+	CPPUNIT_ASSERT(filter.grid().size() >= 5);
+	CPPUNIT_ASSERT_EQUAL(0.0, filter(0.0));
+}
 
 void test_poly_normalized_copy() {
 	const xt::xarray<double> data = {0.1, 0.3, 0.7, 1.0, 0.8, 0.4, 0.2, 0.1};

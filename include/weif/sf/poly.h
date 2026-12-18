@@ -7,9 +7,9 @@
 #ifndef _WEIF_SF_POLY_H
 #define _WEIF_SF_POLY_H
 
+#include <algorithm>
 #include <cmath>
 #include <complex>
-#include <algorithm>
 #include <vector>
 
 #include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
@@ -60,10 +60,11 @@ public:
 	using value_type = T; ///< Numeric type used for calculations
 
 private:
+	static constexpr std::size_t minimum_spline_samples = 5;
+	static constexpr std::size_t minimum_fft_size = 2 * (minimum_spline_samples - 1);
+
 	/* Consider using different type for uniform_grid, for instance, boost::cpp_dec_float */
 	uniform_grid<value_type> grid_; ///< Grid for spline interpolation
-	xt::xtensor<value_type, 1> real_values_;
-	xt::xtensor<value_type, 1> imag_values_;
 	boost::math::interpolators::cardinal_cubic_b_spline<value_type> real_; ///< Real part spline
 	boost::math::interpolators::cardinal_cubic_b_spline<value_type> imag_; ///< Imaginary part spline
 	value_type carrier_; ///< Carrier wavelength
@@ -74,13 +75,24 @@ private:
 	template<class E>
 	xt::xtensor<std::complex<value_type>, 1> make_fft(const xt::xexpression<E>& e);
 
+	static auto scale_spline(const boost::math::interpolators::cardinal_cubic_b_spline<value_type>& spline,
+		std::size_t size, value_type scale, bool zero_endpoint_derivatives) {
+		std::vector<value_type> samples(size);
+		for (std::size_t i = 0; i < size; ++i)
+			samples[i] = spline(static_cast<value_type>(i)) * scale;
+
+		if (zero_endpoint_derivatives)
+			return boost::math::interpolators::cardinal_cubic_b_spline<value_type>{
+				samples.begin(), samples.end(), 0, 1, 0, 0};
+		return boost::math::interpolators::cardinal_cubic_b_spline<value_type>{
+			samples.begin(), samples.end(), 0, 1};
+	}
+
 	template<class E1, class E2>
 	poly(const uniform_grid<value_type>& grid, const xt::xexpression<E1>& real, const xt::xexpression<E2>& imag, value_type carrier):
 		grid_{grid},
-		real_values_{real.derived_cast()},
-		imag_values_{imag.derived_cast()},
-		real_{real_values_.data(), real_values_.size(), 0, 1, 0, 0},
-		imag_{imag_values_.data(), imag_values_.size(), 0, 1},
+		real_{real.derived_cast().begin(), real.derived_cast().end(), 0, 1, 0, 0},
+		imag_{imag.derived_cast().begin(), imag.derived_cast().end(), 0, 1},
 		carrier_{carrier},
 		equiv_lambda_{eval_equiv_lambda()} {}
 
@@ -107,7 +119,10 @@ public:
 	 * @param carrier Carrier wavelength
 	 */
 	poly(const spectral_response<value_type>& response, std::size_t size, value_type carrier):
-		poly(response, response.grid().to_index(carrier), std::max({response.grid().size(), size, std::size_t{8}})) {}
+		poly(response, response.grid().to_index(carrier), std::max({
+			response.grid().size(), size,
+			/* The FFT yields size / 2 + 1 spline samples; Boost needs five when estimating slopes. */
+			minimum_fft_size })) {}
 
 	/**
 	 * @brief Construct from spectral response
@@ -250,7 +265,7 @@ public:
 	 *
 	 * @return Reference to modified object
 	 */
-	poly<value_type>& normalize() noexcept;
+	poly<value_type>& normalize();
 
 	/**
 	 * @brief Creates normalized copy of the filter
@@ -279,16 +294,14 @@ xt::xtensor<std::complex<typename poly<T>::value_type>, 1> poly<T>::make_fft(con
 }
 
 template<class T>
-poly<T>& poly<T>::normalize() noexcept {
+poly<T>& poly<T>::normalize() {
 	const auto lambda_0 = equiv_lambda();
 
 	grid_ *= lambda_0;
 	carrier_ /= lambda_0;
 	equiv_lambda_ /= lambda_0;
-	real_values_ *= lambda_0;
-	imag_values_ *= lambda_0;
-	real_ = {real_values_.data(), real_values_.size(), 0, 1, 0, 0};
-	imag_ = {imag_values_.data(), imag_values_.size(), 0, 1};
+	real_ = scale_spline(real_, grid_.size(), lambda_0, true);
+	imag_ = scale_spline(imag_, grid_.size(), lambda_0, false);
 
 	return *this;
 }
