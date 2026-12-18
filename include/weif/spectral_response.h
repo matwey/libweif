@@ -12,6 +12,7 @@
 #include <numeric>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include <boost/lexical_cast.hpp>
@@ -34,7 +35,8 @@ namespace weif {
  * @brief Spectral response
  *
  * @tparam T Numeric type used for calculations
- * @tparam GridCheck Numeric type used to validate wavelengths read from files
+ * @tparam GridCheck Numeric type used to validate wavelengths read from files;
+ *                   void selects boost::multiprecision::cpp_dec_float_50
  * @ingroup api_spectral_response
  *
  * Represents spectral response curve on a uniform wavelength grid,
@@ -44,7 +46,7 @@ namespace weif {
  *
  * @see sf::poly
  */
-template<class T, class GridCheck = boost::multiprecision::cpp_dec_float_50>
+template<class T, class GridCheck = void>
 class WEIF_TEMPLATE_EXPORT spectral_response {
 public:
 	using value_type = T; ///< Numeric type for spectral calculations
@@ -147,8 +149,8 @@ public:
 	 * - No header row
 	 * - First column: Wavelength values (in units of nm., increasing order)
 	 * - Second column: Corresponding spectral response values
-	 * Wavelengths are checked for uniform spacing using GridCheck before
-	 * the grid is converted to the calculation type.
+	 * Wavelengths are checked for uniform spacing using decimal arithmetic
+	 * (or GridCheck when specified) before conversion to the calculation type.
 	 * @par Example valid file content:
 	 *   @code
 	 *   400.0 0.15
@@ -222,12 +224,13 @@ spectral_response<T, GridCheck> spectral_response<T, GridCheck>::make_from_file(
 		rapidcsv::ConverterParams(),
 		rapidcsv::LineReaderParams(true));
 
+	using check_type = std::conditional_t<std::is_void_v<GridCheck>, boost::multiprecision::cpp_dec_float_50, GridCheck>;
 	const auto grid_text   = doc.GetColumn<std::string>(0);
-	std::vector<GridCheck> grid_column;
+	std::vector<check_type> grid_column;
 	grid_column.reserve(grid_text.size());
 	for (const auto& value : grid_text)
-		grid_column.push_back(boost::lexical_cast<GridCheck>(value));
-	const uniform_grid<GridCheck> checked_grid{grid_column.cbegin(), grid_column.cend()};
+		grid_column.push_back(boost::lexical_cast<check_type>(value));
+	const uniform_grid<check_type> checked_grid{grid_column.cbegin(), grid_column.cend()};
 	const auto data_column = doc.GetColumn<T>(1);
 	const auto data_adapt  = xt::adapt(data_column, {data_column.size()});
 
