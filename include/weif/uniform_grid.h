@@ -71,6 +71,12 @@ public:
 		generator_{detail::uniform_grid_fn<T>::make_from_iterable(begin, end),
 			{static_cast<std::size_t>(std::distance(begin, end))}} {}
 
+	template<class U>
+	uniform_grid(const uniform_grid<U>& other):
+		generator_{detail::uniform_grid_fn<T>{
+			static_cast<T>(other.origin()), static_cast<T>(other.delta())},
+			{other.size()}} {}
+
 	/// @return True if grids are identical
 	bool operator==(const uniform_grid<T>& other) const noexcept {
 		return generator_ == other.generator_;

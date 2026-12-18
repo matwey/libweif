@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <limits>
 #include <numeric>
 #include <optional>
 #include <stdexcept>
@@ -231,8 +232,15 @@ spectral_response<T, GridT> spectral_response<T, GridT>::make_from_file(const st
 		rapidcsv::ConverterParams(),
 		rapidcsv::LineReaderParams(true));
 
-	const auto decimal_grid = doc.GetColumn<boost::decimal::decimal128_t>(0,
-		[] (const std::string& text, boost::decimal::decimal128_t& value) {
+	using decimal_type = std::conditional_t<
+		std::numeric_limits<GridT>::digits10 <= std::numeric_limits<boost::decimal::decimal32_t>::digits10,
+		boost::decimal::decimal32_t,
+		std::conditional_t<
+			std::numeric_limits<GridT>::digits10 <= std::numeric_limits<boost::decimal::decimal64_t>::digits10,
+			boost::decimal::decimal64_t,
+			boost::decimal::decimal128_t>>;
+	const auto decimal_grid = doc.GetColumn<decimal_type>(0,
+		[] (const std::string& text, decimal_type& value) {
 			const auto last = text.data() + text.size();
 			auto first = text.data();
 			if (first != last && *first == '+')
@@ -241,15 +249,13 @@ spectral_response<T, GridT> spectral_response<T, GridT>::make_from_file(const st
 			if (first == last || result.ec != std::errc{} || result.ptr != last)
 				throw std::invalid_argument{"Invalid decimal wavelength"};
 		});
-	const uniform_grid<boost::decimal::decimal128_t> checked_grid{decimal_grid.cbegin(), decimal_grid.cend()};
+	const uniform_grid<decimal_type> checked_grid{decimal_grid.cbegin(), decimal_grid.cend()};
+	const uniform_grid<GridT> grid{checked_grid};
 
 	const auto data_column = doc.GetColumn<T>(1);
 	const auto data_adapt  = xt::adapt(data_column, {data_column.size()});
 
-	return {uniform_grid<GridT>{
-		static_cast<GridT>(checked_grid.origin()),
-		static_cast<GridT>(checked_grid.delta()),
-		checked_grid.size()}, data_adapt};
+	return {grid, data_adapt};
 }
 
 template<class T, class GridT>

@@ -22,6 +22,7 @@ class test_spectral_response_suite: public CppUnit::TestCase {
 CPPUNIT_TEST_SUITE(test_spectral_response_suite);
 CPPUNIT_TEST(test_decimal_grid);
 CPPUNIT_TEST(test_non_uniform_grid);
+CPPUNIT_TEST(test_decimal_precision_matches_grid_type);
 CPPUNIT_TEST(test_invalid_decimal_grid);
 CPPUNIT_TEST(test_custom_check_type);
 CPPUNIT_TEST(test_single_point);
@@ -53,7 +54,14 @@ void test_decimal_grid() {
 
 void test_non_uniform_grid() {
 	input_file file{"400.1 1\n400.2 2\n400.30000000000000000001 3\n"};
-	CPPUNIT_ASSERT_THROW(weif::spectral_response<double>::make_from_file(file.filename), weif::non_uniform_grid);
+	using response_type = weif::spectral_response<double, boost::decimal::decimal128_t>;
+	CPPUNIT_ASSERT_THROW(response_type::make_from_file(file.filename), weif::non_uniform_grid);
+}
+
+void test_decimal_precision_matches_grid_type() {
+	input_file file{"0.1 1\n0.2 2\n0.3000000000000001 3\n"};
+	using response_type = weif::spectral_response<double, boost::decimal::decimal64_t>;
+	CPPUNIT_ASSERT_THROW(response_type::make_from_file(file.filename), weif::non_uniform_grid);
 }
 
 void test_invalid_decimal_grid() {
