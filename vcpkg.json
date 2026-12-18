@@ -1,5 +1,6 @@
 {
   "dependencies": [
+    "boost-decimal",
     "boost-math",
     "boost-program-options",
     "cppunit",

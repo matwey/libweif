@@ -37,7 +37,7 @@ struct uniform_grid_fn {
 			std::is_convertible<
 				typename std::iterator_traits<Iter>::value_type, T>::value, bool> = true>
 	static uniform_grid_fn<T> make_from_iterable(Iter begin, Iter end) {
-		uniform_grid_fn<T> grid_fn{0, 1};
+		uniform_grid_fn<T> grid_fn{static_cast<T>(0), static_cast<T>(1)};
 
 		if (begin == end)
 			return grid_fn;

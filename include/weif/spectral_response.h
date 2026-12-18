@@ -9,9 +9,15 @@
 
 #include <algorithm>
 #include <cassert>
+#include <format> // must be included before <boost/decimal/format.hpp>
+#include <limits>
 #include <numeric>
 #include <optional>
 #include <string>
+
+#include <boost/decimal.hpp>
+#include <boost/decimal/format.hpp>
+#include <boost/decimal/iostream.hpp>
 
 #include <xtensor/containers/xadapt.hpp>
 #include <xtensor/containers/xtensor.hpp>
@@ -45,7 +51,6 @@ public:
 	using value_type = T; ///< Numeric type for spectral calculations
 
 private:
-	/* Consider using different type for uniform_grid, for instance, boost::cpp_dec_float */
 	uniform_grid<value_type>   grid_; ///< Wavelength grid definition
 	xt::xtensor<value_type, 1> data_; ///< Spectral response values
 
@@ -216,7 +221,16 @@ spectral_response<T> spectral_response<T>::make_from_file(const std::string& fil
 		rapidcsv::ConverterParams(),
 		rapidcsv::LineReaderParams(true));
 
-	const auto grid_column = doc.GetColumn<T>(0);
+	using grid_type = T;
+	using decimal_type = std::conditional_t<
+		std::numeric_limits<grid_type>::digits10 <= std::numeric_limits<boost::decimal::decimal32_t>::digits10,
+		boost::decimal::decimal32_t,
+		std::conditional_t<
+			std::numeric_limits<grid_type>::digits10 <= std::numeric_limits<boost::decimal::decimal64_t>::digits10,
+			boost::decimal::decimal64_t,
+			boost::decimal::decimal128_t>>;
+
+	const auto grid_column = doc.GetColumn<decimal_type>(0);
 	const auto data_column = doc.GetColumn<T>(1);
 	const auto data_adapt  = xt::adapt(data_column, {data_column.size()});
 

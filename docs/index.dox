@@ -44,7 +44,7 @@
  * dependencies are required:
  * - A C++ compiler with C++20 support (GCC 10+ or Clang 10+)
  * - [CMake](https://cmake.org/) build system
- * - [Boost.math](https://www.boost.org/) and [Boost.Program_options](https://www.boost.org/) libraries
+ * - [Boost.decimal](https://www.boost.org/), [Boost.math](https://www.boost.org/) and [Boost.Program_options](https://www.boost.org/) libraries
  * - [FFTW3](https://www.fftw.org/) library
  * - [RapidCSV](https://github.com/d99kris/rapidcsv) library
  * - [XTensor](https://github.com/xtensor-stack/xtensor) library 0.26+
