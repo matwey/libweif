@@ -10,9 +10,11 @@
 #include <cstdlib>
 #include <utility>
 
+#include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
 #include <boost/math/quadrature/tanh_sinh.hpp>
 
-#include <weif/detail/cubic_spline.h>
+#include <xtensor/containers/xtensor.hpp>
+
 #include <weif/uniform_grid.h>
 #include <weif_export.h>
 
@@ -27,7 +29,8 @@ public:
 
 private:
 	uniform_grid<value_type> grid_;
-	detail::cubic_spline<value_type> af_;
+	xt::xtensor<value_type, 1> af_values_;
+	boost::math::interpolators::cardinal_cubic_b_spline<value_type> af_;
 
 	template<class AF>
 	static auto integrate_aperture_function(AF&& aperture_filter, std::size_t size) {
@@ -64,7 +67,8 @@ private:
 	template<class E>
 	explicit angle_averaged(const xt::xexpression<E>& values):
 		grid_{static_cast<value_type>(0), static_cast<value_type>(1) / (values.derived_cast().size() - 1), values.derived_cast().size()},
-		af_{values, detail::first_order_boundary<value_type>{0, 0}} {}
+		af_values_{values.derived_cast()},
+		af_{af_values_.data(), af_values_.size(), 0, 1, 0, 0} {}
 
 public:
 	template<class AF>

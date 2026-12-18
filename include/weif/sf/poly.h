@@ -11,6 +11,7 @@
 #include <complex>
 #include <vector>
 
+#include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
 #include <boost/math/quadrature/exp_sinh.hpp>
 #include <boost/math/special_functions/sinc.hpp>
 
@@ -21,7 +22,6 @@
 #include <xtensor/containers/xtensor.hpp>
 #include <xtensor/views/xview.hpp>
 
-#include <weif/detail/cubic_spline.h>
 #include <weif/detail/fftw3_wrap.h> // IWYU pragma: keep
 #include <weif/uniform_grid.h>
 #include <weif/spectral_response.h>
@@ -61,8 +61,10 @@ public:
 private:
 	/* Consider using different type for uniform_grid, for instance, boost::cpp_dec_float */
 	uniform_grid<value_type> grid_; ///< Grid for spline interpolation
-	detail::cubic_spline<value_type> real_; ///< Real part spline
-	detail::cubic_spline<value_type> imag_; ///< Imaginary part spline
+	xt::xtensor<value_type, 1> real_values_;
+	xt::xtensor<value_type, 1> imag_values_;
+	boost::math::interpolators::cardinal_cubic_b_spline<value_type> real_; ///< Real part spline
+	boost::math::interpolators::cardinal_cubic_b_spline<value_type> imag_; ///< Imaginary part spline
 	value_type carrier_; ///< Carrier wavelength
 	value_type equiv_lambda_; ///< Equivalent wavelength
 
@@ -74,8 +76,10 @@ private:
 	template<class E1, class E2>
 	poly(const uniform_grid<value_type>& grid, const xt::xexpression<E1>& real, const xt::xexpression<E2>& imag, value_type carrier):
 		grid_{grid},
-		real_{real.derived_cast(), typename detail::first_order_boundary<value_type>{0, 0}},
-		imag_{imag.derived_cast(), typename detail::second_order_boundary<value_type>{0, 0}},
+		real_values_{real.derived_cast()},
+		imag_values_{imag.derived_cast()},
+		real_{real_values_.data(), real_values_.size(), 0, 1, 0, 0},
+		imag_{imag_values_.data(), imag_values_.size(), 0, 1},
 		carrier_{carrier},
 		equiv_lambda_{eval_equiv_lambda()} {}
 
@@ -197,7 +201,9 @@ public:
 		const auto cx = ax * c;
 		const auto dx = (ax / static_cast<value_type>(2) - grid().origin()) / grid().delta();
 		const auto im = (dx < static_cast<value_type>(1) ?
-			(imag().values()(1) + imag().double_primes()(1) * (dx * dx - static_cast<value_type>(1)) / static_cast<value_type>(6)) / (grid().delta() * static_cast<value_type>(2)) :
+			(dx == static_cast<value_type>(0) ?
+				imag_.prime(0) / (grid().delta() * static_cast<value_type>(2)) :
+				imag_(dx) / ax) :
 			imag()(dx) / ax);
 
 		return pow(c * sinc_pi(cx) * real()(dx) - cos(cx) * im, 2);
@@ -276,8 +282,10 @@ poly<T>& poly<T>::normalize() noexcept {
 	grid_ *= lambda_0;
 	carrier_ /= lambda_0;
 	equiv_lambda_ /= lambda_0;
-	real_ *= lambda_0;
-	imag_ *= lambda_0;
+	real_values_ *= lambda_0;
+	imag_values_ *= lambda_0;
+	real_ = {real_values_.data(), real_values_.size(), 0, 1, 0, 0};
+	imag_ = {imag_values_.data(), imag_values_.size(), 0, 1};
 
 	return *this;
 }

@@ -12,13 +12,14 @@
 
 #include <boost/math/quadrature/exp_sinh.hpp>
 #include <boost/math/quadrature/tanh_sinh.hpp>
+#include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
 #include <boost/math/special_functions/sin_pi.hpp>
 #include <boost/math/special_functions/cos_pi.hpp>
 
 #include <xtensor/core/xexpression.hpp>
 #include <xtensor/core/xmath.hpp>
+#include <xtensor/containers/xtensor.hpp>
 
-#include <weif/detail/cubic_spline.h>
 #include <weif/math.h>
 #include <weif/uniform_grid.h>
 #include <weif_export.h>
@@ -36,7 +37,8 @@ private:
 	value_type lambda_;
 	value_type aperture_scale_;
 	uniform_grid<value_type> grid_;
-	cubic_spline<value_type> wf_;
+	xt::xtensor<value_type, 1> wf_values_;
+	boost::math::interpolators::cardinal_cubic_b_spline<value_type> wf_;
 
 protected:
 	inline value_type operator() (value_type altitude) const noexcept {
@@ -58,7 +60,8 @@ public:
 		lambda_{lambda},
 		aperture_scale_{aperture_scale},
 		grid_{grid},
-		wf_{values, first_order_boundary<value_type>{0, 0}} {}
+		wf_values_{values.derived_cast()},
+		wf_{wf_values_.data(), wf_values_.size(), 0, 1, 0, 0} {}
 
 	const auto& lambda() const noexcept { return lambda_; /* nm */ }
 	const auto& aperture_scale() const noexcept { return aperture_scale_; /* mm */ }
