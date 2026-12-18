@@ -154,6 +154,8 @@ public:
 
 		if (grid() <= ax)
 			return static_cast<value_type>(0);
+		if (ax == static_cast<value_type>(0))
+			return static_cast<value_type>(0);
 
 		constexpr auto PI = xt::numeric_constants<value_type>::PI;
 		const auto c = PI * carrier();
