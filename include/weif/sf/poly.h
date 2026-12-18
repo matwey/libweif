@@ -71,6 +71,14 @@ private:
 	template<class E>
 	xt::xtensor<std::complex<value_type>, 1> make_fft(const xt::xexpression<E>& e);
 
+	template<class GridT>
+	static xt::xtensor<value_type, 1> make_grid_values(const uniform_grid<GridT>& grid) {
+		auto values = xt::empty<value_type>({grid.size()});
+		for (std::size_t i = 0; i < grid.size(); ++i)
+			values(i) = static_cast<value_type>(grid.values()(i));
+		return values;
+	}
+
 	template<class E1, class E2>
 	poly(const uniform_grid<value_type>& grid, const xt::xexpression<E1>& real, const xt::xexpression<E2>& imag, value_type carrier):
 		grid_{grid},
@@ -90,7 +98,7 @@ private:
 	poly(const spectral_response<value_type, GridT>& response, std::size_t carrier_idx, std::size_t padded_size):
 		poly(static_cast<value_type>(1) / static_cast<value_type>(response.grid().delta()) / padded_size,
 			make_fft(xt::view(
-				xt::tile(xt::pad(response.data() / xt::cast<value_type>(response.grid().values()),
+				xt::tile(xt::pad(response.data() / make_grid_values(response.grid()),
 					std::vector<std::size_t>{{0, (padded_size > response.grid().size() ? padded_size - response.grid().size() : 0)}}), {2}),
 				xt::range(carrier_idx, carrier_idx + padded_size))),
 			static_cast<value_type>(response.grid().values()[carrier_idx])) {}

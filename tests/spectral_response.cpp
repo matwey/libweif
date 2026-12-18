@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <fstream>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -21,6 +22,7 @@ class test_spectral_response_suite: public CppUnit::TestCase {
 CPPUNIT_TEST_SUITE(test_spectral_response_suite);
 CPPUNIT_TEST(test_decimal_grid);
 CPPUNIT_TEST(test_non_uniform_grid);
+CPPUNIT_TEST(test_invalid_decimal_grid);
 CPPUNIT_TEST(test_custom_check_type);
 CPPUNIT_TEST(test_single_point);
 CPPUNIT_TEST_SUITE_END();
@@ -36,7 +38,7 @@ public:
 };
 
 void test_decimal_grid() {
-	input_file file{"400.1 1\n400.2 2\n400.3 3\n400.4 4\n"};
+	input_file file{"+400.1 1\n400.2 2\n400.3 3\n400.4 4\n"};
 	const auto response = weif::spectral_response<double>::make_from_file(file.filename);
 
 	CPPUNIT_ASSERT_EQUAL(std::size_t(4), response.grid().size());
@@ -52,6 +54,11 @@ void test_decimal_grid() {
 void test_non_uniform_grid() {
 	input_file file{"400.1 1\n400.2 2\n400.30000000000000000001 3\n"};
 	CPPUNIT_ASSERT_THROW(weif::spectral_response<double>::make_from_file(file.filename), weif::non_uniform_grid);
+}
+
+void test_invalid_decimal_grid() {
+	input_file file{"400.1x 1\n400.2 2\n"};
+	CPPUNIT_ASSERT_THROW(weif::spectral_response<double>::make_from_file(file.filename), std::invalid_argument);
 }
 
 void test_custom_check_type() {

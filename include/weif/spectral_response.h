@@ -136,8 +136,16 @@ public:
 	 *
 	 */
 	value_type effective_lambda() const noexcept {
+		value_type sum_weights{};
+		value_type weighted_index{};
+		for (std::size_t i = 0; i < data_.size(); ++i) {
+			const auto weight = data_(i) / static_cast<value_type>(grid_.values()(i));
+			sum_weights += weight;
+			weighted_index += static_cast<value_type>(i) * weight;
+		}
+
 		return static_cast<value_type>(grid_.origin()) + static_cast<value_type>(grid_.delta())
-			* xt::average(xt::arange(data_.size()), data_ / xt::cast<value_type>(grid_.values()))();
+			* weighted_index / sum_weights;
 	}
 
 	/**
@@ -225,8 +233,12 @@ spectral_response<T, GridT> spectral_response<T, GridT>::make_from_file(const st
 
 	const auto decimal_grid = doc.GetColumn<boost::decimal::decimal128_t>(0,
 		[] (const std::string& text, boost::decimal::decimal128_t& value) {
-			const auto result = boost::decimal::from_chars(text.data(), text.data() + text.size(), value);
-			if (result.ec != std::errc{} || result.ptr != text.data() + text.size())
+			const auto last = text.data() + text.size();
+			auto first = text.data();
+			if (first != last && *first == '+')
+				++first;
+			const auto result = boost::decimal::from_chars(first, last, value);
+			if (first == last || result.ec != std::errc{} || result.ptr != last)
 				throw std::invalid_argument{"Invalid decimal wavelength"};
 		});
 	const uniform_grid<boost::decimal::decimal128_t> checked_grid{decimal_grid.cbegin(), decimal_grid.cend()};
