@@ -8,8 +8,10 @@
 #define _WEIF_SF_POLY_H
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
+#include <type_traits>
 #include <vector>
 
 #include <boost/math/interpolators/cardinal_cubic_b_spline.hpp>
@@ -31,6 +33,60 @@
 
 namespace weif {
 namespace sf {
+
+template<class T, class SplineValue>
+class cardinal_cubic_b_spline_view {
+public:
+	using value_type = T;
+
+private:
+	const boost::math::interpolators::cardinal_cubic_b_spline<SplineValue>* spline_;
+	std::size_t size_;
+	SplineValue scale_;
+
+public:
+	cardinal_cubic_b_spline_view(
+		const boost::math::interpolators::cardinal_cubic_b_spline<SplineValue>& spline,
+		std::size_t size, SplineValue scale) noexcept:
+		spline_{&spline}, size_{size}, scale_{scale} {}
+
+	value_type operator()(value_type x) const {
+		return static_cast<value_type>((*spline_)(static_cast<SplineValue>(x)) * scale_);
+	}
+
+	template<class E>
+	auto operator()(const xt::xexpression<E>& e) const {
+		const auto view = *this;
+		return xt::make_lambda_xfunction([view] (auto x) {
+			return view(x);
+		}, e.derived_cast());
+	}
+
+	value_type prime(value_type x) const {
+		return static_cast<value_type>(spline_->prime(static_cast<SplineValue>(x)) * scale_);
+	}
+
+	value_type double_prime(value_type x) const {
+		return static_cast<value_type>(spline_->double_prime(static_cast<SplineValue>(x)) * scale_);
+	}
+
+	xt::xtensor<value_type, 1> values() const {
+		xt::xtensor<value_type, 1> result{std::array{size_}};
+		for (std::size_t i = 0; i < size_; ++i)
+			result(i) = operator()(static_cast<value_type>(i));
+		return result;
+	}
+
+	xt::xtensor<value_type, 1> double_primes() const {
+		xt::xtensor<value_type, 1> result{std::array{size_}};
+		for (std::size_t i = 0; i < size_; ++i)
+			result(i) = static_cast<value_type>(
+				spline_->double_prime(static_cast<SplineValue>(i)) * scale_);
+		return result;
+	}
+
+	std::size_t size() const noexcept { return size_; }
+};
 
 /**
  * @brief Polychromatic spectral filter
@@ -62,11 +118,14 @@ public:
 private:
 	static constexpr std::size_t minimum_spline_samples = 5;
 	static constexpr std::size_t minimum_fft_size = 2 * (minimum_spline_samples - 1);
+	using spline_value_type = std::conditional_t<std::is_same_v<value_type, float>, double, value_type>;
+	using spline_type = boost::math::interpolators::cardinal_cubic_b_spline<spline_value_type>;
 
 	/* Consider using different type for uniform_grid, for instance, boost::cpp_dec_float */
 	uniform_grid<value_type> grid_; ///< Grid for spline interpolation
-	boost::math::interpolators::cardinal_cubic_b_spline<value_type> real_; ///< Real part spline
-	boost::math::interpolators::cardinal_cubic_b_spline<value_type> imag_; ///< Imaginary part spline
+	spline_type real_; ///< Real part spline
+	spline_type imag_; ///< Imaginary part spline
+	spline_value_type spline_scale_{1};
 	value_type carrier_; ///< Carrier wavelength
 	value_type equiv_lambda_; ///< Equivalent wavelength
 
@@ -75,24 +134,39 @@ private:
 	template<class E>
 	xt::xtensor<std::complex<value_type>, 1> make_fft(const xt::xexpression<E>& e);
 
-	static auto scale_spline(const boost::math::interpolators::cardinal_cubic_b_spline<value_type>& spline,
-		std::size_t size, value_type scale, bool zero_endpoint_derivatives) {
-		std::vector<value_type> samples(size);
-		for (std::size_t i = 0; i < size; ++i)
-			samples[i] = spline(static_cast<value_type>(i)) * scale;
+	template<class E>
+	static spline_type make_spline(const xt::xexpression<E>& e, bool natural_boundary) {
+		std::vector<spline_value_type> samples;
+		samples.reserve(e.derived_cast().size());
+		for (const auto& value: e.derived_cast())
+			samples.push_back(static_cast<spline_value_type>(value));
 
-		if (zero_endpoint_derivatives)
-			return boost::math::interpolators::cardinal_cubic_b_spline<value_type>{
-				samples.begin(), samples.end(), 0, 1, 0, 0};
-		return boost::math::interpolators::cardinal_cubic_b_spline<value_type>{
-			samples.begin(), samples.end(), 0, 1};
+		if (!natural_boundary)
+			return {samples.begin(), samples.end(), 0, 1, 0, 0};
+
+		const auto interior_size = samples.size() - 2;
+		std::vector<spline_value_type> modified_rhs(interior_size);
+		std::vector<spline_value_type> modified_upper(interior_size);
+		for (std::size_t j = 0; j < interior_size; ++j) {
+			const auto i = j + 1;
+			const auto rhs = 6 * (samples[i + 1] - 2 * samples[i] + samples[i - 1]);
+			const auto denominator = j == 0 ? 4 : 4 - modified_upper[j - 1];
+			modified_upper[j] = j + 1 < interior_size ? 1 / denominator : 0;
+			modified_rhs[j] = (rhs - (j == 0 ? 0 : modified_rhs[j - 1])) / denominator;
+		}
+		for (std::size_t j = interior_size - 1; j > 0; --j)
+			modified_rhs[j - 1] -= modified_upper[j - 1] * modified_rhs[j];
+
+		const auto left_slope = samples[1] - samples[0] - modified_rhs.front() / 6;
+		const auto right_slope = samples.back() - samples[samples.size() - 2] + modified_rhs.back() / 6;
+		return {samples.begin(), samples.end(), 0, 1, left_slope, right_slope};
 	}
 
 	template<class E1, class E2>
 	poly(const uniform_grid<value_type>& grid, const xt::xexpression<E1>& real, const xt::xexpression<E2>& imag, value_type carrier):
 		grid_{grid},
-		real_{real.derived_cast().begin(), real.derived_cast().end(), 0, 1, 0, 0},
-		imag_{imag.derived_cast().begin(), imag.derived_cast().end(), 0, 1},
+		real_{make_spline(real.derived_cast(), false)},
+		imag_{make_spline(imag.derived_cast(), true)},
 		carrier_{carrier},
 		equiv_lambda_{eval_equiv_lambda()} {}
 
@@ -137,10 +211,14 @@ public:
 	const uniform_grid<value_type>& grid() const noexcept { return grid_; }
 	/// @brief Returns real part of the spectral response Fourier transform
 	/// @return Real part of the spectral response Fourier transform
-	const auto& real() const noexcept { return real_; }
+	auto real() const noexcept {
+		return cardinal_cubic_b_spline_view<value_type, spline_value_type>{real_, grid_.size(), spline_scale_};
+	}
 	/// @brief Returns imaginary part of the spectral response Fourier transform
 	/// @return Imaginary part of the spectral response Fourier transform
-	const auto& imag() const noexcept { return imag_; }
+	auto imag() const noexcept {
+		return cardinal_cubic_b_spline_view<value_type, spline_value_type>{imag_, grid_.size(), spline_scale_};
+	}
 	/// @brief Returns carrier wavelength
 	/// @return Carrier wavelength
 	value_type carrier() const noexcept { return carrier_; }
@@ -219,8 +297,8 @@ public:
 		const auto cx = ax * c;
 		const auto dx = (ax / static_cast<value_type>(2) - grid().origin()) / grid().delta();
 		const auto im = (dx < static_cast<value_type>(1) ?
-			(imag_.prime(0) + imag_.double_prime(0) * dx / static_cast<value_type>(2) +
-				(imag_.double_prime(1) - imag_.double_prime(0)) * dx * dx / static_cast<value_type>(6)) /
+			(spline_scale_ * (imag_.prime(0) + imag_.double_prime(0) * dx / static_cast<spline_value_type>(2) +
+				(imag_.double_prime(1) - imag_.double_prime(0)) * dx * dx / static_cast<spline_value_type>(6))) /
 				(grid().delta() * static_cast<value_type>(2)) :
 			imag()(dx) / ax);
 
@@ -300,8 +378,7 @@ poly<T>& poly<T>::normalize() {
 	grid_ *= lambda_0;
 	carrier_ /= lambda_0;
 	equiv_lambda_ /= lambda_0;
-	real_ = scale_spline(real_, grid_.size(), lambda_0, true);
-	imag_ = scale_spline(imag_, grid_.size(), lambda_0, false);
+	spline_scale_ *= static_cast<spline_value_type>(lambda_0);
 
 	return *this;
 }

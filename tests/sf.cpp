@@ -39,7 +39,27 @@ CPPUNIT_TEST(test_gauss_vec3);
 CPPUNIT_TEST(test_gauss_vec4);
 CPPUNIT_TEST(test_poly_normalized_copy);
 CPPUNIT_TEST(test_poly_minimum_fft_size);
+CPPUNIT_TEST(test_poly_spline_accessors);
 CPPUNIT_TEST_SUITE_END();
+
+void test_poly_spline_accessors() {
+	const xt::xarray<double> data = {0.1, 0.3, 0.7, 1.0, 0.8, 0.4, 0.2, 0.1};
+	const weif::spectral_response<double> response{{500.0, 10.0, data.size()}, data};
+	const weif::sf::poly filter{response, 128};
+	const auto imaginary = filter.imag();
+	const auto samples = imaginary.values();
+	const xt::xarray<double> args = {0.0, 1.0, 2.0};
+	const xt::xarray<double> evaluated = filter.real()(args);
+	const auto normalized = filter.normalized();
+
+	CPPUNIT_ASSERT_EQUAL(filter.grid().size(), imaginary.size());
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.0, imaginary.double_primes()(0), 1e-10);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.0, imaginary.double_primes()(imaginary.size() - 1), 1e-10);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(imaginary(1.0), samples(1), 1e-12);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(filter.real()(1.0), evaluated(1), 1e-12);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(filter.equiv_lambda() * filter.real()(1.0),
+		normalized.real()(1.0), 1e-12);
+}
 
 void test_poly_minimum_fft_size() {
 	const xt::xarray<double> data = {0.5, 1.0};

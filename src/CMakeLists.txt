@@ -42,7 +42,7 @@ target_link_libraries(weif Boost::boost PkgConfig::FFTW3F PkgConfig::FFTW3 PkgCo
 #
 # set_target_properties(weif PROPERTIES VERSION c-a.a.r SOVERSION c-a)
 #
-set_target_properties(weif PROPERTIES VERSION 1.0.0 SOVERSION 1)
+set_target_properties(weif PROPERTIES VERSION 2.0.0 SOVERSION 2)
 set_target_properties(weif PROPERTIES CXX_VISIBILITY_PRESET hidden)
 
 set(_TEMPLATE_EXPORT "#if defined(_WIN32) || defined(__CYGWIN__)
