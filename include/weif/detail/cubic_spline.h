@@ -128,6 +128,11 @@ public:
 	auto size() const noexcept { return values_.size(); }
 
 	value_type operator() (const value_type x) const noexcept {
+		if (x >= 0 && x <= static_cast<value_type>(values_.size() - 1)) {
+			const auto index = static_cast<std::size_t>(x);
+			if (x == static_cast<value_type>(index))
+				return values_(index);
+		}
 		return scale_ * spline_(x) + offset_;
 	}
 
