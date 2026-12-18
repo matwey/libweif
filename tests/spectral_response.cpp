@@ -54,12 +54,18 @@ void test_non_uniform_grid() {
 }
 
 void test_custom_check_type() {
-	using response_type = weif::spectral_response<float, boost::multiprecision::cpp_dec_float_100>;
+	using grid_type = boost::multiprecision::cpp_dec_float_100;
+	using response_type = weif::spectral_response<float, grid_type>;
 	static_assert(std::is_same_v<response_type, decltype(std::declval<response_type>().normalized())>);
 	input_file file{"0.1 1\n0.2 2\n0.3 3\n"};
 	const auto response = response_type::make_from_file(file.filename);
-	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.1, response.grid().delta(), 1e-6);
+	static_assert(std::is_same_v<
+		std::decay_t<decltype(std::declval<response_type>().grid())>,
+		weif::uniform_grid<grid_type>>);
+	CPPUNIT_ASSERT_DOUBLES_EQUAL(0.1, static_cast<double>(response.grid().delta()), 1e-6);
 	CPPUNIT_ASSERT_DOUBLES_EQUAL(4.0, response.stacked(response).data()[1], 1e-6);
+	const weif::sf::poly<float> filter{response, 16};
+	CPPUNIT_ASSERT(filter.carrier() > 0.0f);
 }
 
 void test_single_point() {

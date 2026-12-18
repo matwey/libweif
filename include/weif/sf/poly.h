@@ -86,13 +86,14 @@ private:
 			xt::imag(e.derived_cast()),
 			carrier) {}
 
-	poly(const spectral_response<value_type>& response, std::size_t carrier_idx, std::size_t padded_size):
-		poly(static_cast<value_type>(1) / response.grid().delta() / padded_size,
+	template<class GridT>
+	poly(const spectral_response<value_type, GridT>& response, std::size_t carrier_idx, std::size_t padded_size):
+		poly(static_cast<value_type>(1) / static_cast<value_type>(response.grid().delta()) / padded_size,
 			make_fft(xt::view(
-				xt::tile(xt::pad(response.data() / response.grid().values(),
+				xt::tile(xt::pad(response.data() / xt::cast<value_type>(response.grid().values()),
 					std::vector<std::size_t>{{0, (padded_size > response.grid().size() ? padded_size - response.grid().size() : 0)}}), {2}),
 				xt::range(carrier_idx, carrier_idx + padded_size))),
-			response.grid().values()[carrier_idx]) {}
+			static_cast<value_type>(response.grid().values()[carrier_idx])) {}
 
 public:
 	/**
@@ -101,15 +102,17 @@ public:
 	 * @param size Interpolation grid size
 	 * @param carrier Carrier wavelength
 	 */
-	poly(const spectral_response<value_type>& response, std::size_t size, value_type carrier):
-		poly(response, response.grid().to_index(carrier), std::max(response.grid().size(), size)) {}
+	template<class GridT>
+	poly(const spectral_response<value_type, GridT>& response, std::size_t size, value_type carrier):
+		poly(response, response.grid().to_index(static_cast<GridT>(carrier)), std::max(response.grid().size(), size)) {}
 
 	/**
 	 * @brief Construct from spectral response
 	 * @param response Input spectral response
 	 * @param size Interpolation grid size
 	 */
-	poly(const spectral_response<value_type>& response, std::size_t size):
+	template<class GridT>
+	poly(const spectral_response<value_type, GridT>& response, std::size_t size):
 		poly(response, size, response.effective_lambda()) {}
 
 	/// @brief Returns frequency grid for the spectral response Fourier transform
@@ -312,10 +315,11 @@ typename poly<T>::value_type poly<T>::eval_equiv_lambda() const {
 }
 
 
-template<class T>
-poly(const spectral_response<T>& response, std::size_t size, T carrier) -> poly<T>;
-template<class T>
-poly(const spectral_response<T>& response, std::size_t size) -> poly<T>;
+template<class T, class GridT>
+poly(const spectral_response<T, GridT>& response, std::size_t size, T carrier) -> poly<T>;
+
+template<class T, class GridT>
+poly(const spectral_response<T, GridT>& response, std::size_t size) -> poly<T>;
 
 
 extern template class poly<float>;

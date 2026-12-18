@@ -35,8 +35,7 @@ namespace weif {
  * @brief Spectral response
  *
  * @tparam T Numeric type used for calculations
- * @tparam GridCheck Numeric type used to validate wavelengths read from files;
- *                   void selects boost::multiprecision::cpp_dec_float_50
+ * @tparam GridT Numeric type used for wavelength grid coordinates
  * @ingroup api_spectral_response
  *
  * Represents spectral response curve on a uniform wavelength grid,
@@ -46,13 +45,13 @@ namespace weif {
  *
  * @see sf::poly
  */
-template<class T, class GridCheck = void>
+template<class T, class GridT = T>
 class WEIF_TEMPLATE_EXPORT spectral_response {
 public:
 	using value_type = T; ///< Numeric type for spectral calculations
 
 private:
-	uniform_grid<value_type>   grid_; ///< Wavelength grid definition
+	uniform_grid<GridT>        grid_; ///< Wavelength grid definition
 	xt::xtensor<value_type, 1> data_; ///< Spectral response values
 
 public:
@@ -65,7 +64,7 @@ public:
 	 * @throws mismatched_grid_data If the data array size does not match the grid size
 	 */
 	template<class E, xt::enable_xexpression<E, bool> = true>
-	spectral_response(const uniform_grid<value_type>& grid, E&& data):
+	spectral_response(const uniform_grid<GridT>& grid, E&& data):
 		grid_{grid},
 		data_{std::forward<E>(data)} {
 
@@ -138,7 +137,8 @@ public:
 	 *
 	 */
 	value_type effective_lambda() const noexcept {
-		return grid_.origin() + grid_.delta() * xt::average(xt::arange(data_.size()), data_ / grid_.values())();
+		return static_cast<value_type>(grid_.origin()) + static_cast<value_type>(grid_.delta())
+			* xt::average(xt::arange(data_.size()), data_ / xt::cast<value_type>(grid_.values()))();
 	}
 
 	/**
@@ -150,7 +150,7 @@ public:
 	 * - First column: Wavelength values (in units of nm., increasing order)
 	 * - Second column: Corresponding spectral response values
 	 * Wavelengths are checked for uniform spacing using decimal arithmetic
-	 * (or GridCheck when specified) before conversion to the calculation type.
+	 * before conversion to GridT.
 	 * @par Example valid file content:
 	 *   @code
 	 *   400.0 0.15
@@ -174,8 +174,8 @@ public:
 	static spectral_response stack_from_files(Iterator begin, Iterator end);
 };
 
-template<class T, class GridCheck>
-spectral_response<T, GridCheck>& spectral_response<T, GridCheck>::normalize() noexcept {
+template<class T, class GridT>
+spectral_response<T, GridT>& spectral_response<T, GridT>::normalize() noexcept {
 	/* Response in full bandwidth is 1 */
 	const auto norm = xt::sum(data_)();
 
@@ -184,8 +184,8 @@ spectral_response<T, GridCheck>& spectral_response<T, GridCheck>::normalize() no
 	return *this;
 }
 
-template<class T, class GridCheck>
-spectral_response<T, GridCheck> spectral_response<T, GridCheck>::normalized() const {
+template<class T, class GridT>
+spectral_response<T, GridT> spectral_response<T, GridT>::normalized() const {
 	spectral_response ret{*this};
 
 	ret.normalize();
@@ -193,8 +193,8 @@ spectral_response<T, GridCheck> spectral_response<T, GridCheck>::normalized() co
 	return ret;
 }
 
-template<class T, class GridCheck>
-void spectral_response<T, GridCheck>::stack(const spectral_response& other) {
+template<class T, class GridT>
+void spectral_response<T, GridT>::stack(const spectral_response& other) {
 	const auto i_grid     = grid_.intersect(other.grid());
 	const auto idx        = grid_.to_index(i_grid.origin());
 	const auto other_idx  = other.grid().to_index(i_grid.origin());
@@ -207,8 +207,8 @@ void spectral_response<T, GridCheck>::stack(const spectral_response& other) {
 	grid_ = i_grid;
 }
 
-template<class T, class GridCheck>
-spectral_response<T, GridCheck> spectral_response<T, GridCheck>::stacked(const spectral_response& other) const {
+template<class T, class GridT>
+spectral_response<T, GridT> spectral_response<T, GridT>::stacked(const spectral_response& other) const {
 	spectral_response ret{*this};
 
 	ret.stack(other);
@@ -216,30 +216,34 @@ spectral_response<T, GridCheck> spectral_response<T, GridCheck>::stacked(const s
 	return ret;
 }
 
-template<class T, class GridCheck>
-spectral_response<T, GridCheck> spectral_response<T, GridCheck>::make_from_file(const std::string& filename) {
+template<class T, class GridT>
+spectral_response<T, GridT> spectral_response<T, GridT>::make_from_file(const std::string& filename) {
 	rapidcsv::Document doc(filename,
 		rapidcsv::LabelParams(-1, -1),
 		rapidcsv::SeparatorParams(' ', true),
 		rapidcsv::ConverterParams(),
 		rapidcsv::LineReaderParams(true));
 
-	using check_type = std::conditional_t<std::is_void_v<GridCheck>, boost::multiprecision::cpp_dec_float_50, GridCheck>;
 	const auto grid_text   = doc.GetColumn<std::string>(0);
-	std::vector<check_type> grid_column;
+	std::vector<boost::multiprecision::cpp_dec_float_50> decimal_grid;
+	decimal_grid.reserve(grid_text.size());
+	for (const auto& value : grid_text)
+		decimal_grid.push_back(boost::lexical_cast<boost::multiprecision::cpp_dec_float_50>(value));
+	const uniform_grid<boost::multiprecision::cpp_dec_float_50> checked_grid{decimal_grid.cbegin(), decimal_grid.cend()};
+
+	std::vector<GridT> grid_column;
 	grid_column.reserve(grid_text.size());
 	for (const auto& value : grid_text)
-		grid_column.push_back(boost::lexical_cast<check_type>(value));
-	const uniform_grid<check_type> checked_grid{grid_column.cbegin(), grid_column.cend()};
+		grid_column.push_back(boost::lexical_cast<GridT>(value));
 	const auto data_column = doc.GetColumn<T>(1);
 	const auto data_adapt  = xt::adapt(data_column, {data_column.size()});
 
-	return {uniform_grid<T>{static_cast<T>(checked_grid.origin()), static_cast<T>(checked_grid.delta()), checked_grid.size()}, data_adapt};
+	return {uniform_grid<GridT>{grid_column.cbegin(), grid_column.cend()}, data_adapt};
 }
 
-template<class T, class GridCheck>
+template<class T, class GridT>
 template<class Iterator>
-spectral_response<T, GridCheck> spectral_response<T, GridCheck>::stack_from_files(Iterator begin, Iterator end) {
+spectral_response<T, GridT> spectral_response<T, GridT>::stack_from_files(Iterator begin, Iterator end) {
 	using optional_type = std::optional<spectral_response>;
 
 	return std::accumulate(begin, end, optional_type{}, [] (const optional_type& acc, const auto& filename) {
@@ -253,8 +257,8 @@ spectral_response<T, GridCheck> spectral_response<T, GridCheck>::stack_from_file
 	}).value();
 }
 
-template<class T>
-spectral_response(const uniform_grid<T>& grid, const xt::xtensor<T, 1>& data) -> spectral_response<T>;
+template<class T, class GridT>
+spectral_response(const uniform_grid<GridT>& grid, const xt::xtensor<T, 1>& data) -> spectral_response<T, GridT>;
 
 
 extern template class spectral_response<float>;
