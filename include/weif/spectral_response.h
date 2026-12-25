@@ -16,8 +16,8 @@
 #include <string>
 
 #include <boost/decimal.hpp>
+#include <boost/decimal/charconv.hpp>
 #include <boost/decimal/format.hpp>
-#include <boost/decimal/iostream.hpp>
 
 #include <xtensor/containers/xadapt.hpp>
 #include <xtensor/containers/xtensor.hpp>
@@ -53,6 +53,8 @@ public:
 private:
 	uniform_grid<value_type>   grid_; ///< Wavelength grid definition
 	xt::xtensor<value_type, 1> data_; ///< Spectral response values
+
+	static spectral_response<value_type> make_from_file(const rapidcsv::Document& doc);
 
 public:
 	/**
@@ -160,6 +162,14 @@ public:
 	static spectral_response<value_type> make_from_file(const std::string& filename);
 
 	/**
+	 * @brief Loads spectral response from input stream
+	 * @param stream Stream containing wavelength and response columns
+	 * @see make_from_file(const std::string&) for the format requirements
+	 * @return New spectral response instance
+	 */
+	static spectral_response<value_type> make_from_file(std::istream& stream);
+
+	/**
 	 * @brief Creates stacked response from multiple files
 	 * @tparam Iterator Input iterator type
 	 * @param begin Start iterator for filenames
@@ -214,13 +224,7 @@ spectral_response<T> spectral_response<T>::stacked(const spectral_response<value
 }
 
 template<class T>
-spectral_response<T> spectral_response<T>::make_from_file(const std::string& filename) {
-	rapidcsv::Document doc(filename,
-		rapidcsv::LabelParams(-1, -1),
-		rapidcsv::SeparatorParams(' ', true),
-		rapidcsv::ConverterParams(),
-		rapidcsv::LineReaderParams(true));
-
+spectral_response<T> spectral_response<T>::make_from_file(const rapidcsv::Document& doc) {
 	using grid_type = T;
 	using decimal_type = std::conditional_t<
 		std::numeric_limits<grid_type>::digits10 <= std::numeric_limits<boost::decimal::decimal32_t>::digits10,
@@ -230,11 +234,35 @@ spectral_response<T> spectral_response<T>::make_from_file(const std::string& fil
 			boost::decimal::decimal64_t,
 			boost::decimal::decimal128_t>>;
 
-	const auto grid_column = doc.GetColumn<decimal_type>(0);
-	const auto data_column = doc.GetColumn<T>(1);
+	const auto grid_column = doc.GetColumn<decimal_type>(0, [] (const std::string& str, decimal_type& value) {
+		boost::decimal::from_chars(str, value);
+	});
+	const auto data_column = doc.GetColumn<grid_type>(1);
 	const auto data_adapt  = xt::adapt(data_column, {data_column.size()});
 
 	return {uniform_grid{grid_column.cbegin(), grid_column.cend()}, data_adapt};
+}
+
+template<class T>
+spectral_response<T> spectral_response<T>::make_from_file(const std::string& filename) {
+	rapidcsv::Document doc(filename,
+		rapidcsv::LabelParams(-1, -1),
+		rapidcsv::SeparatorParams(' ', true),
+		rapidcsv::ConverterParams(),
+		rapidcsv::LineReaderParams(true));
+
+	return make_from_file(doc);
+}
+
+template<class T>
+spectral_response<T> spectral_response<T>::make_from_file(std::istream& stream) {
+	rapidcsv::Document doc(stream,
+		rapidcsv::LabelParams(-1, -1),
+		rapidcsv::SeparatorParams(' ', true),
+		rapidcsv::ConverterParams(),
+		rapidcsv::LineReaderParams(true));
+
+	return make_from_file(doc);
 }
 
 template<class T>
