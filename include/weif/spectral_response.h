@@ -235,7 +235,9 @@ spectral_response<T> spectral_response<T>::make_from_file(const rapidcsv::Docume
 			boost::decimal::decimal128_t>>;
 
 	const auto grid_column = doc.GetColumn<decimal_type>(0, [] (const std::string& str, decimal_type& value) {
-		boost::decimal::from_chars(str, value);
+		const auto result = boost::decimal::from_chars(str, value);
+
+		if (!result) throw std::system_error(std::make_error_code(result.ec));
 	});
 	const auto data_column = doc.GetColumn<grid_type>(1);
 	const auto data_adapt  = xt::adapt(data_column, {data_column.size()});
